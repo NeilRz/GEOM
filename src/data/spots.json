@@ -8,7 +8,7 @@
       "U.S. EIA spot price series (api.eia.gov v2)"
     ],
     "cadence": "daily (EIA publication lags the trading day)",
-    "version": "2026-12-08"
+    "version": "2026-12-15"
   },
   "series": [
     {
@@ -2045,30 +2045,10 @@
       "label": "Brent crude oil spot, Europe",
       "unit": "USD/bbl",
       "latest": {
-        "period": "2026-12-08",
-        "value": 101.36
+        "period": "2026-12-15",
+        "value": 83.33
       },
       "points": [
-        {
-          "period": "2024-12-12",
-          "value": 73.52
-        },
-        {
-          "period": "2024-12-13",
-          "value": 74.89
-        },
-        {
-          "period": "2024-12-16",
-          "value": 74.3
-        },
-        {
-          "period": "2024-12-17",
-          "value": 73.16
-        },
-        {
-          "period": "2024-12-18",
-          "value": 74.57
-        },
         {
           "period": "2024-12-19",
           "value": 73.75
@@ -4064,6 +4044,26 @@
         {
           "period": "2026-12-08",
           "value": 101.36
+        },
+        {
+          "period": "2026-12-09",
+          "value": 95.7
+        },
+        {
+          "period": "2026-12-10",
+          "value": 90.83
+        },
+        {
+          "period": "2026-12-11",
+          "value": 84.37
+        },
+        {
+          "period": "2026-12-14",
+          "value": 84.28
+        },
+        {
+          "period": "2026-12-15",
+          "value": 83.33
         }
       ]
     },
@@ -8129,30 +8129,10 @@
       "label": "Henry Hub natural gas spot",
       "unit": "USD/MMBtu",
       "latest": {
-        "period": "2026-12-08",
-        "value": 3.09
+        "period": "2026-12-15",
+        "value": 3.29
       },
       "points": [
-        {
-          "period": "2024-12-02",
-          "value": 3.05
-        },
-        {
-          "period": "2024-12-03",
-          "value": 2.94
-        },
-        {
-          "period": "2024-12-04",
-          "value": 2.75
-        },
-        {
-          "period": "2024-12-05",
-          "value": 2.95
-        },
-        {
-          "period": "2024-12-06",
-          "value": 2.83
-        },
         {
           "period": "2024-12-09",
           "value": 3.05
@@ -10148,6 +10128,26 @@
         {
           "period": "2026-12-08",
           "value": 3.09
+        },
+        {
+          "period": "2026-12-09",
+          "value": 2.9
+        },
+        {
+          "period": "2026-12-10",
+          "value": 2.95
+        },
+        {
+          "period": "2026-12-11",
+          "value": 2.87
+        },
+        {
+          "period": "2026-12-14",
+          "value": 3.16
+        },
+        {
+          "period": "2026-12-15",
+          "value": 3.29
         }
       ]
     },
