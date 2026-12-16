@@ -268,7 +268,7 @@ export default function ReserveMap({ focusRequest }: { focusRequest: MapFocusReq
   const mapRef = useRef<MLMap | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const [selected, setSelected] = useState<Selection | null>(null);
-  const [visible, setVisible] = useState(() => enabledLayers(OVERVIEW));
+  const [visible, setVisible] = useState(() => enabledLayers(GROUP_KEYS));
   const [tab, setTab] = useState<"Layers" | "Explore">("Layers");
   const [satellite, setSatellite] = useState(true);
   const [fallback, setFallback] = useState(false);
@@ -904,9 +904,11 @@ export default function ReserveMap({ focusRequest }: { focusRequest: MapFocusReq
               </button>)}
             </> : <>
               <div className="atlas-presets">
-                <button onClick={() => preset(OVERVIEW)}>Overview</button>
-                <button onClick={() => preset(GROUP_KEYS)}>Show all</button>
-                <button onClick={() => preset([])}>Clear</button>
+                <button aria-pressed={enabled === OVERVIEW.length && OVERVIEW.every(k => visible[k])}
+                  onClick={() => preset(OVERVIEW)}>Overview</button>
+                <button aria-pressed={enabled === GROUP_KEYS.length && fuel === "all"}
+                  onClick={() => preset(GROUP_KEYS)}>Show all</button>
+                <button aria-pressed={enabled === 0} onClick={() => preset([])}>Clear</button>
               </div>
               {SECTORS.map(sector => <section key={sector.title}>
                 <div className="atlas-sub">{sector.title}
