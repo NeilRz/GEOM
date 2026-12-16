@@ -1,3 +1,5 @@
+import type { LayerSpecification, SymbolLayerSpecification } from "maplibre-gl";
+
 /** Centralized visual configuration for the GEOM globe.
  *  Basemaps, atmosphere, and semantic-zoom thresholds live here so the
  *  map component stays free of magic numbers. */
@@ -52,6 +54,72 @@ export const BOUNDARY_STYLE = {
   opacity: 0.28,
   width: 0.7,
 } as const;
+
+// Draw geography locally from vector features. A raster provider's error
+// image can otherwise cover the entire globe, even on an HTTP 200 response.
+export const BASEMAP_LAYERS: LayerSpecification[] = [
+  { id: "land", type: "background", paint: { "background-color": "#1b2b32" } },
+  {
+    id: "landcover", type: "fill", source: "geography", "source-layer": "landcover",
+    minzoom: 7,
+    paint: {
+      "fill-color": ["match", ["get", "class"], "wood", "#1a3534", "ice", "#374d56", "#22353b"],
+    },
+  },
+  {
+    id: "water", type: "fill", source: "geography", "source-layer": "water",
+    paint: { "fill-color": "#091820" },
+  },
+  {
+    id: "rivers", type: "line", source: "geography", "source-layer": "waterway",
+    minzoom: 8,
+    paint: { "line-color": "#0e202e", "line-width": 1.4 },
+  },
+  {
+    id: "roads", type: "line", source: "geography", "source-layer": "transportation",
+    minzoom: 8,
+    filter: ["in", "class", "motorway", "trunk", "primary", "secondary", "tertiary", "minor"],
+    paint: {
+      "line-color": "#495a62",
+      "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.5, 12, 1.5],
+    },
+  },
+];
+
+const placeLayout: SymbolLayerSpecification["layout"] = {
+  "text-field": ["coalesce", ["get", "name:en"], ["get", "name:latin"], ["get", "name"]],
+  "text-font": ["Noto Sans Regular"],
+  "symbol-sort-key": ["coalesce", ["get", "rank"], 100],
+  "text-padding": 6,
+};
+
+const placePaint: SymbolLayerSpecification["paint"] = {
+  "text-color": "#d2dee5", "text-halo-color": "#0c1519", "text-halo-width": 1.4,
+};
+
+export const PLACE_LAYERS: SymbolLayerSpecification[] = [
+  {
+    id: "settlements", type: "symbol", source: "geography", "source-layer": "place",
+    minzoom: 4,
+    filter: ["in", "class", "city", "town", "village"],
+    layout: {
+      ...placeLayout,
+      "text-size": ["interpolate", ["linear"], ["zoom"], 4, 11, 12, 14],
+    },
+    paint: placePaint,
+  },
+  {
+    id: "countries", type: "symbol", source: "geography", "source-layer": "place",
+    maxzoom: 8,
+    filter: ["==", "class", "country"],
+    layout: {
+      ...placeLayout,
+      "text-transform": "uppercase", "text-letter-spacing": 0.12,
+      "text-size": ["interpolate", ["linear"], ["zoom"], 1, 10, 6, 15],
+    },
+    paint: placePaint,
+  },
+];
 
 /** Not consumed yet, reserved for the planned semantic-zoom system
  *  (global / regional / local display modes). Safe to build against. */

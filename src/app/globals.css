@@ -397,7 +397,6 @@ table.data th.num { text-align: right; }
    and run one notch denser than the standalone pages. */
 .gapp .main { padding: 22px 26px 52px; max-width: 1240px; }
 .gapp .map-shell { height: 100%; }
-.gapp .map-panel { top: 16px; max-height: calc(100% - 32px); }
 .gapp .panel { padding: 16px 16px; border-radius: 12px; }
 .gapp table.data th { padding: 8px 12px; }
 .gapp table.data td { padding: 8px 12px; font-size: 12.5px; }
@@ -627,15 +626,10 @@ table.data th.num { text-align: right; }
   .gapp .main { padding: 20px 16px 48px; }
 }
 
-/* map popup → oracle link */
-.popup-link {
-  margin-top: 9px; padding: 4px 12px; border-radius: 999px; cursor: pointer;
-  font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.1em;
-  color: var(--glacial-bright); background: transparent;
-  border: 1px solid rgba(143, 180, 201, 0.45);
-  transition: background 0.15s, color 0.15s;
+@media (max-width: 530px) {
+  .gapp-top .t-desc { display: none; }
+  .gapp-top { padding-inline: 10px; gap: 5px; }
 }
-.popup-link:hover { background: var(--glacial); color: #fff; }
 
 /* record panel on the oracle (map → oracle link target) */
 .record-panel { border-color: rgba(143, 180, 201, 0.4); }
@@ -788,95 +782,7 @@ table.catalog { min-width: 860px; }
 
 /* ── map page ── */
 
-/* Nav floats over the map, so the shell owns the full viewport. */
-.map-shell { position: relative; height: 100vh; height: 100dvh; }
-.map-canvas { position: absolute; inset: 0; }
-
-.map-panel {
-  position: absolute; top: 76px; left: 16px; z-index: 10;
-  width: 300px; max-height: calc(100% - 96px); overflow-y: auto;
-  background: rgba(9, 16, 21, 0.82);
-  backdrop-filter: blur(18px) saturate(1.2);
-  -webkit-backdrop-filter: blur(18px) saturate(1.2);
-  border: 1px solid rgba(255, 255, 255, 0.13); border-radius: 16px; padding: 16px;
-  box-shadow: 0 10px 44px rgba(0, 0, 0, 0.34);
-}
-/* Collapse control. Present at every width: hiding it on desktop would let a
-   panel collapsed on a phone stay shut with no way to reopen after a rotate
-   or resize. */
-.map-panel-head {
-  display: flex; align-items: center; gap: 10px; width: 100%;
-  background: transparent; border: 0; padding: 0 0 8px; cursor: pointer;
-  text-align: left; color: inherit;
-}
-.map-panel-head .panel-title { flex: 1; min-width: 0; }
-.map-panel-sum {
-  font-size: 10px; letter-spacing: 0.08em; color: var(--ink-3);
-  flex-shrink: 0;
-}
-/* Same grid-rows disclosure the explorer filter groups use (.ex-group-body).
-   Preferred over a max-height transition, which needs a magic height cap that
-   silently clips once the layer list outgrows it. */
-.map-panel-body {
-  display: grid; grid-template-rows: 1fr;
-  transition: grid-template-rows 0.25s var(--ease);
-}
-.map-panel-body > div { overflow: hidden; min-height: 0; }
-.map-panel-body.closed { grid-template-rows: 0fr; }
-.map-panel.closed { padding-bottom: 8px; }
-
-/* Phone: the panel is an overlay on the globe it filters, so cap it and let
-   it scroll. `.gapp .map-panel` below is not redundant, it matches the
-   in-shell override's specificity, which otherwise wins and restores the
-   full-height panel that covered the whole screen. */
-@media (max-width: 700px) {
-  .map-panel,
-  .gapp .map-panel {
-    top: 12px; left: 12px; right: 12px; width: auto;
-    /* Percentage of the map area, not vh: inside the app shell the map sits
-       under a top bar, so a vh cap overshoots and eats more of the globe than
-       it looks like it should. */
-    max-height: 50%;
-    padding: 12px 14px;
-  }
-  /* Collapsed the panel is just its header, so height follows content. */
-  .map-panel.closed,
-  .gapp .map-panel.closed { max-height: none; overflow: hidden; }
-}
-
-.layer-toggle {
-  display: flex; align-items: center; gap: 10px; width: 100%;
-  padding: 8px 10px; border-radius: 7px; cursor: pointer;
-  background: transparent; border: 1px solid transparent;
-  color: var(--ink-2); font-family: var(--font-mono); font-size: 12px;
-  text-align: left; transition: background 0.15s;
-}
-.layer-toggle:hover { background: var(--panel-2); }
-.layer-toggle.on { color: var(--ink); border-color: var(--line-strong); background: var(--panel-2); }
-.layer-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
-
-.map-legend { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
-
-.spotlight-row {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 0;
-  width: 100%; padding: 5px 8px; border-radius: 6px; cursor: pointer;
-  background: transparent; border: 1px solid transparent; text-align: left;
-  color: var(--ink-2); font-family: var(--font-mono); font-size: 11px;
-  transition: background 0.15s var(--ease);
-}
-.spotlight-row:hover { background: var(--panel-2); color: var(--ink); }
 .legend-row { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--ink-2); font-family: var(--font-mono); }
-
-.maplibregl-popup-content {
-  background: var(--panel) !important; color: var(--ink) !important;
-  border: 1px solid var(--line-strong); border-radius: 8px !important;
-  font-family: var(--font-body); padding: 12px 14px !important;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5) !important;
-}
-.maplibregl-popup-tip { border-top-color: var(--line-strong) !important; border-bottom-color: var(--line-strong) !important; }
-.popup-title { font-family: var(--font-serif); font-weight: 400; font-size: 17px; margin-bottom: 2px; }
-.popup-kv { font-family: var(--font-mono); font-size: 11px; color: var(--ink-2); line-height: 1.7; }
-.popup-kv b { color: var(--ink); font-weight: 500; }
 
 /* ── attestation cards ── */
 

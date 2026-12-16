@@ -81,6 +81,7 @@ export interface OracleSelection {
 
 export interface MapFocusRequest {
   token: number;
+  dataset: string | null;
   lngLat: [number, number];
   zoom: number;
   props?: Record<string, unknown>;
@@ -173,7 +174,7 @@ export default function GeomApp({ data }: { data: AppData }) {
     return () => window.removeEventListener("popstate", onPop);
   }, [setView]);
 
-  // The map's popups are plain DOM, they talk to the shell via window events.
+  // Open the dataset and selected record from the map's asset card.
   useEffect(() => {
     const onOpenOracle = (e: Event) => {
       const det = (e as CustomEvent).detail as {
@@ -201,10 +202,10 @@ export default function GeomApp({ data }: { data: AppData }) {
   const showOnMap = useCallback(
     (lngLat: [number, number], props?: Record<string, unknown>, zoom = 6.5) => {
       focusToken.current += 1;
-      setMapFocus({ token: focusToken.current, lngLat, zoom, props });
+      setMapFocus({ token: focusToken.current, lngLat, zoom, props, dataset: oracleSel.dataset });
       setView("map");
     },
-    [setView]
+    [setView, oracleSel.dataset]
   );
 
   const anchorIsCurrent =

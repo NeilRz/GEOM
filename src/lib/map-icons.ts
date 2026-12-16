@@ -236,5 +236,17 @@ export function registerMapIcons(map: MLMap): void {
   for (const [id, [draw, color]] of Object.entries(ICONS)) {
     if (map.hasImage(id)) continue;
     map.addImage(id, render(draw, color), { pixelRatio: RATIO });
+    // Keep the count and its ring in one symbol so they collide as a unit.
+    if (["i-derrick", "i-fossil", "i-renewable", "i-hydro", "i-nuclear-fuel", "i-other"].includes(id)) {
+      const badge = render((ctx, s) => {
+        ctx.beginPath();
+        ctx.arc(0, 0, s, 0, Math.PI * 2);
+        ctx.fillStyle = "#0c1922";
+        ctx.fill();
+        ctx.lineWidth = s * 0.095;
+        ctx.stroke();
+      }, color);
+      map.addImage(id + "-cluster", badge, { pixelRatio: RATIO });
+    }
   }
 }

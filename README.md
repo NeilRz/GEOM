@@ -14,7 +14,7 @@ Production: **https://www.geom.org** (also mirrored at gaea-gray.vercel.app)
 
 | Module | Route | What it is |
 |---|---|---|
-| **Physical Layer Map** | `/map` | MapLibre 3D globe (dark satellite, opt-in terrain): 110 curated assets (43 oil & gas fields, 67 mines / REE deposits / nuclear facilities), 34,936 power plants as typed icon clusters, trunk pipelines, reserve bubbles, Arctic/Greenland focus |
+| **Physical Layer Map** | `/map` | Searchable resource atlas with satellite and dark views, opt-in terrain, 110 curated assets, 38,378 plants, 5,391 extraction assets, pipelines, reserves, Arctic highlights and links to dataset attestations |
 | **Tokenization Tracker** | `/tracker` | Library-style registry of tokenized resource instruments (45 entries, 11 folders). Headline finding: tokenized crude **and** tokenized rare earths are both $0 |
 | **Terminal** | `/terminal` | Live candlestick board, 16 instruments (partner equities, tokenized RWAs, energy, minerals, benchmarks), 60 s refresh via `/api/quotes` proxy |
 | **Oracle** | `/oracle` | The trust layer: SHA-256 + Ed25519 attestations over every dataset, anchored on Solana, verifiable in-browser or from anyone's machine |
@@ -90,7 +90,7 @@ transparently; the attestation hash matches either way.
 Datasets are canonicalized (recursively sorted keys, no whitespace), hashed
 with SHA-256, and signed over `GAEA-ATTEST-V2|<dataset>|<version>|<sha256>`
 with the oracle key — a standard Solana Ed25519 keypair
-(`DDBT4er8HAHoHvg7xWHfqBY3sdrDhD7uZJW8SctxD9hY`). Verification is ~5 lines
+(`3khTgJAs6pY9y2sMVeBQmrhLbeBoGdGm8SiRUxFaArQU`). Verification is ~5 lines
 with any Ed25519 library:
 
 ```js
@@ -110,8 +110,8 @@ The full self-contained verifier (recomputes the SHA-256 too) is on
 Each publication window, the manifest of all digests is anchored on Solana
 via a Memo transaction (`GAEA-ANCHOR-V1|<manifest sha256>`) signed by the
 same oracle key: `npm run anchor` (history in `src/data/anchors.json`,
-displayed with explorer links on `/oracle`). Currently devnet; mainnet
-anchoring is roadmap. The protocol domain strings retain the legacy `GAEA`
+displayed with explorer links on `/oracle`). Production anchors on Solana
+mainnet. Local runs default to devnet. The protocol domain strings retain the legacy `GAEA`
 prefix on purpose — existing signatures and on-chain anchors depend on those
 exact bytes.
 
@@ -163,8 +163,8 @@ republished from the **USGS Mineral Commodity Summaries data release**
 (public-domain U.S. government work). `electricity` is republished from
 **Ember's yearly electricity data under CC BY 4.0**. `eia` is
 public-domain U.S. government data (api.eia.gov). Ingest scripts:
-`npm run ingest:goget|goit|jodi|noc|minerals|electricity|eia|prices`. Map imagery: NASA GIBS (public domain), CARTO
-basemap/labels (© OpenStreetMap contributors, © CARTO), terrain © Mapzen/AWS,
+`npm run ingest:goget|goit|jodi|noc|minerals|electricity|eia|prices`. Map imagery: NASA GIBS (public domain),
+basemap/labels (OpenFreeMap, © OpenMapTiles, © OpenStreetMap contributors), terrain © Mapzen/AWS,
 boundaries: Natural Earth (public domain). Quotes are proxied from the
 unofficial Yahoo Finance chart API — delayed, indicative market colour, not a
 licensed trading feed.

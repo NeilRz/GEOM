@@ -5,7 +5,9 @@ import maplibregl, { Map as MLMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import reserves from "@/data/reserves.json";
 import fields from "@/data/fields.json";
-import { countryFlagCode } from "@/lib/flags";
+import Flag from "@/components/Flag";
+import type { MapFocusRequest } from "@/components/app/GeomApp";
+import "./resource-map.css";
 import sites from "@/data/sites.json";
 import pipelines from "@/data/pipelines.json";
 import {
@@ -14,6 +16,8 @@ import {
   SATELLITE_TILE_SIZE,
   SATELLITE_MAX_ZOOM,
   DARK_SATELLITE_PAINT,
+  BASEMAP_LAYERS,
+  PLACE_LAYERS,
   ATMOSPHERE,
   BOUNDARY_STYLE,
 } from "@/lib/map-config";
@@ -21,15 +25,15 @@ import { registerMapIcons } from "@/lib/map-icons";
 
 const GROUPS = {
   oilgas: { color: "#e8a33d", label: "Oil & gas fields", hint: "droplet · supergiants, shale, LNG" },
-  goget: { color: "#e8873c", label: "Extraction assets (5,391)", hint: "derrick clusters · GEM GOGET, CC BY 4.0" },
+  goget: { color: "#e8873c", label: "Extraction assets", hint: "derrick clusters · GEM GOGET, CC BY 4.0" },
   pipelines: { color: "#c67c1b", label: "Trunk pipelines", hint: "approximate routes" },
-  goit: { color: "#b5773a", label: "Routed oil pipelines (1,018)", hint: "surveyed lines · GEM GOIT, CC BY 4.0" },
-  base: { color: "#b26a4e", label: "Base & industrial metals", hint: "hammer · copper, iron, zinc" },
+  goit: { color: "#b5773a", label: "Routed oil pipelines", hint: "surveyed lines · GEM GOIT, CC BY 4.0" },
+  base: { color: "#b26a4e", label: "Industrial metals", hint: "hammer · copper, iron, zinc" },
   precious: { color: "#cbc3b1", label: "Precious metals", hint: "diamond · gold, silver, PGM" },
   battery: { color: "#2ba57e", label: "Battery metals", hint: "bolt · lithium, nickel, cobalt" },
   ree: { color: "#8a75e8", label: "Rare earths", hint: "crystal · NdPr, heavy REE" },
   nuclear: { color: "#8fb4c9", label: "Nuclear", hint: "atom = plant · trefoil = U mine" },
-  plants: { color: "#5fd4ae", label: "Power plants (38,378)", hint: "typed clusters by fuel · GEM GIPT" },
+  plants: { color: "#5fd4ae", label: "Power plants", hint: "typed clusters by fuel · GEM GIPT" },
   reserves: { color: "#5e8ba6", label: "Proven oil reserves", hint: "circle area = billion bbl" },
   arctic: { color: "#6fd4c3", label: "Arctic highlight", hint: "assets above 66°33′N" },
 } as const;
@@ -70,19 +74,19 @@ const FUEL_CHIPS = [
   ...PLANT_GROUPS.filter((g) => g.id !== "other").map((g) => ({ id: g.id, label: g.label })),
 ];
 
-const SPOTLIGHT: Array<{ name: string; sub: string; lngLat: [number, number]; zoom: number }> = [
-  { name: "Ghawar", sub: "world's largest oil field", lngLat: [49.62, 25.43], zoom: 6 },
-  { name: "North Field / South Pars", sub: "world's largest gas field", lngLat: [52.2, 26.4], zoom: 6 },
-  { name: "Permian Basin", sub: "~6 Mb/d shale engine", lngLat: [-102.4, 31.8], zoom: 5.5 },
-  { name: "Escondida", sub: "#1 copper mine", lngLat: [-69.07, -24.27], zoom: 7 },
-  { name: "Carajás (Serra Norte)", sub: "#1 iron ore mine", lngLat: [-50.17, -6.06], zoom: 7 },
-  { name: "Greenbushes", sub: "#1 lithium mine", lngLat: [116.06, -33.85], zoom: 7 },
-  { name: "Bayan Obo", sub: "~half of global rare earths", lngLat: [109.97, 41.77], zoom: 6.5 },
-  { name: "Tanbreez (Kringlerne)", sub: "Greenland heavy-REE flagship", lngLat: [-45.83, 60.88], zoom: 6.5 },
-  { name: "Cigar Lake", sub: "highest-grade uranium", lngLat: [-104.54, 58.07], zoom: 6 },
-  { name: "Kashiwazaki-Kariwa", sub: "largest nuclear plant", lngLat: [138.6, 37.43], zoom: 7 },
-  { name: "Norilsk", sub: "Arctic nickel-palladium", lngLat: [88.2, 69.35], zoom: 5.5 },
-  { name: "Red Dog", sub: "Arctic zinc #1", lngLat: [-162.87, 68.07], zoom: 5.5 },
+const SPOTLIGHT = [
+  { name: "Ghawar", zoom: 6 },
+  { name: "North Field / South Pars", zoom: 6 },
+  { name: "Permian Basin", zoom: 5.5 },
+  { name: "Escondida", zoom: 7 },
+  { name: "Carajás (Serra Norte)", zoom: 7 },
+  { name: "Greenbushes", zoom: 7 },
+  { name: "Bayan Obo", zoom: 6.5 },
+  { name: "Tanbreez (Kringlerne)", zoom: 6.5 },
+  { name: "Cigar Lake", zoom: 6 },
+  { name: "Kashiwazaki-Kariwa", zoom: 7 },
+  { name: "Norilsk", zoom: 5.5 },
+  { name: "Red Dog", zoom: 5.5 },
 ];
 
 const STATUS_COLOR: Record<string, string> = {
@@ -160,43 +164,62 @@ function arcticCircle(): GeoJSON.Feature {
   return { type: "Feature", geometry: { type: "LineString", coordinates: coords }, properties: {} };
 }
 
-/* The oracle button only renders inside the app shell, where the shell
-   listens for the `geom:open-oracle` events the button click dispatches. */
-const oracleLinkHTML = () =>
-  typeof document !== "undefined" && document.querySelector(".gapp")
-    ? `<button class="popup-link">ATTESTATION →</button>`
-    : "";
 
-/* Mini flag markup for the plain-DOM popups; flag-icons CSS is global. */
-function flagHTML(country: unknown): string {
-  const code = typeof country === "string" ? countryFlagCode(country) : null;
-  return code ? `<span class="fi fi-${code} flag-mini"></span>` : "";
+type Selection = {
+  dataset: string;
+  record: Record<string, unknown>;
+  lngLat: [number, number];
+};
+type SearchItem = Selection & { name: string; sub: string; group: GroupKey };
+type Layers = Record<GroupKey, boolean>;
+const GROUP_KEYS = Object.keys(GROUPS) as GroupKey[];
+const SECTORS: { title: string; keys: GroupKey[] }[] = [
+  { title: "Oil & gas", keys: ["oilgas", "goget", "pipelines", "goit", "reserves"] },
+  { title: "Minerals", keys: ["base", "precious", "battery", "ree"] },
+  { title: "Power", keys: ["nuclear", "plants"] },
+  { title: "Polar", keys: ["arctic"] },
+];
+const OVERVIEW: GroupKey[] = ["oilgas", "pipelines", "base", "precious", "battery", "ree", "nuclear"];
+const enabledLayers = (keys: GroupKey[]) =>
+  Object.fromEntries(GROUP_KEYS.map(k => [k, keys.includes(k)])) as Layers;
+const HOME: [number, number] = [22, 32];
+const PANEL_WIDTH = 300;
+
+function globeZoom(el: HTMLElement, inset: number) {
+  const diameter = Math.min(el.clientWidth - inset - 44, el.clientHeight - 106);
+  return Math.max(0.55, Math.min(2.6, Math.log2(Math.max(200, diameter) / 168)));
 }
 
-function popupHTML(p: Record<string, unknown>): string {
+function coords([lng, lat]: [number, number]) {
+  const lon = ((lng + 540) % 360 + 360) % 360 - 180;
+  return `${Math.abs(lat).toFixed(2)}°${lat < 0 ? "S" : "N"}  ${Math.abs(lon).toFixed(2)}°${lon < 0 ? "W" : "E"}`;
+}
+
+function AssetCard({ selection, close, locate }: {
+  selection: Selection; close: () => void; locate: () => void;
+}) {
+  const p = selection.record;
+  const country = String(p.country ?? p.c ?? "");
   const status = String(p.status ?? "");
-  const dot = STATUS_COLOR[status] ?? "#7e97a6";
-  return `
-    <div class="popup-title">${p.name}</div>
-    <div class="popup-kv">
-      ${p.country ? `${flagHTML(p.country)}${p.country} · ` : ""}${p.commodity}<br/>
-      ${p.operator ? `${p.operator}<br/>` : ""}
-      ${p.figure ? `<b>${p.figure}</b><br/>` : ""}
-      <span style="display:inline-flex;align-items:center;gap:5px">
-        <span style="width:7px;height:7px;border-radius:50%;background:${dot}"></span>
-        <b>${status}</b>
-      </span><br/>${p.note ?? ""}
-    </div>${oracleLinkHTML()}`;
-}
-
-function plantPopupHTML(p: Record<string, unknown>): string {
-  return `
-    <div class="popup-title">${p.n}</div>
-    <div class="popup-kv">
-      ${flagHTML(p.c)}${p.c} · ${p.f}<br/>
-      <b>${p.mw} MW</b><br/>
-      <span style="color:#64778f">GEM Global Integrated Power Tracker · CC BY 4.0</span>
-    </div>${oracleLinkHTML()}`;
+  const figure = p.mw != null ? Number(p.mw).toLocaleString("en-US") + " MW" : String(p.figure ?? "");
+  return (
+    <section className="atlas-detail" aria-label="Selected asset" aria-live="polite">
+      <button className="atlas-close" aria-label="Close asset details" onClick={close}>×</button>
+      <div className="atlas-meta">{country && <Flag country={country} />}{[country, p.commodity ?? p.f].filter(Boolean).join(" · ")}</div>
+      <h2>{String(p.name ?? p.n)}</h2>
+      <div className="atlas-stats">
+        {figure && <strong>{figure}</strong>}
+        {status && <span><i style={{ background: STATUS_COLOR[status] ?? "#8fb4c9" }} />{status}</span>}
+      </div>
+      {!!p.operator && <p>{String(p.operator)}</p>}
+      {!!p.note && <p>{String(p.note)}</p>}
+      {selection.dataset === "plants" && <p>Global Energy Monitor · GIPT · CC BY 4.0</p>}
+      <footer>
+        <button onClick={locate} title="Center and zoom in">{coords(selection.lngLat)} ⌖</button>
+        <button onClick={() => window.dispatchEvent(new CustomEvent("geom:open-oracle", { detail: selection }))}>View attestation ↗</button>
+      </footer>
+    </section>
+  );
 }
 
 /* Which attested dataset each interactive layer's features belong to. */
@@ -214,101 +237,97 @@ const LAYER_DATASET: Record<string, string> = {
   "goit-idle": "goit",
 };
 
-const POINT_LAYERS: Exclude<GroupKey, "plants" | "pipelines" | "reserves" | "arctic">[] = [
+const POINT_LAYERS = [
   "oilgas", "base", "precious", "battery", "ree", "nuclear",
-];
-const plantLayerIds = (g: string) => [`pl-${g}-cc`, `pl-${g}-cs`, `pl-${g}-pt`];
-
-export interface MapFocusRequest {
-  token: number;
-  lngLat: [number, number];
-  zoom: number;
-  props?: Record<string, unknown>;
+] as const;
+function asItem(f: GeoJSON.Feature, dataset: string, group: GroupKey): SearchItem {
+  const p = f.properties!;
+  const geom = f.geometry;
+  const line = geom.type === "MultiLineString" ? geom.coordinates[0] :
+    geom.type === "LineString" ? geom.coordinates : null;
+  const lngLat = (line ? line[Math.floor(line.length / 2)] : (geom as GeoJSON.Point).coordinates) as [number, number];
+  return { dataset, group, lngLat, record: p, name: p.name ?? p.n,
+    sub: [p.country ?? p.c, p.commodity ?? p.f].filter(Boolean).join(" · ") };
 }
 
-export default function ReserveMap({
-  focusRequest = null,
-}: {
-  focusRequest?: MapFocusRequest | null;
-} = {}) {
+function syncLayers(map: MLMap, layers: Layers, fuel: string) {
+  for (const id of map.getLayersOrder()) {
+    const group = id.startsWith("pl-") ? "plants" : id.startsWith("gx-") ? "goget"
+      : id.replace(/-(idle|dot|circle)$/, "") as GroupKey;
+    if (!Object.hasOwn(layers, group)) continue;
+    const on = layers[group] && (group !== "plants" || fuel === "all" || id.startsWith(`pl-${fuel}-`));
+    const visibility = on ? "visible" : "none";
+    if ((map.getLayoutProperty(id, "visibility") ?? "visible") !== visibility) {
+      map.setLayoutProperty(id, "visibility", visibility);
+    }
+  }
+}
+
+export default function ReserveMap({ focusRequest }: { focusRequest: MapFocusRequest | null }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
-  const popupRef = useRef<maplibregl.Popup | null>(null);
-  const plantsDataRef = useRef<GeoJSON.FeatureCollection | null>(null);
-  /* Last clicked feature, consumed by the popup's oracle button. */
-  const lastFeatureRef = useRef<{
-    dataset: string;
-    record: Record<string, unknown>;
-    lngLat: [number, number];
-  } | null>(null);
-  const [visible, setVisible] = useState<Record<GroupKey, boolean>>({
-    oilgas: true, goget: true, pipelines: true, goit: true, base: true,
-    precious: true, battery: true, ree: true, nuclear: true, plants: true,
-    reserves: true, arctic: true,
-  });
-  const [gemIndex, setGemIndex] = useState<
-    Array<{ name: string; sub: string; lngLat: [number, number]; dataset: string; props: Record<string, unknown> }>
-  >([]);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [selected, setSelected] = useState<Selection | null>(null);
+  const [visible, setVisible] = useState(() => enabledLayers(OVERVIEW));
+  const [tab, setTab] = useState<"Layers" | "Explore">("Layers");
+  const [satellite, setSatellite] = useState(true);
+  const [fallback, setFallback] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [view, setView] = useState({ center: HOME, zoom: 1 });
+  const [gemIndex, setGemIndex] = useState<SearchItem[]>([]);
+  const [plantIndex, setPlantIndex] = useState<SearchItem[]>([]);
+  const [routeIndex, setRouteIndex] = useState<SearchItem[]>([]);
+  const [failed, setFailed] = useState<string[]>([]);
   const [terrain3d, setTerrain3d] = useState(false);
-  const terrain3dRef = useRef(false);
   const [fuel, setFuel] = useState("all");
-  const [plantCount, setPlantCount] = useState<number | null>(null);
   const [query, setQuery] = useState("");
-  /* The panel is a floating overlay, and on a phone an expanded one covers the
-     globe it is meant to filter. Start collapsed there, open everywhere else.
-     Safe to read matchMedia during init: this component is only ever mounted
-     through a dynamic import with ssr disabled. */
-  const [panelOpen, setPanelOpen] = useState(
-    () =>
-      typeof window === "undefined" ||
-      !window.matchMedia("(max-width: 700px)").matches
-  );
-
-  const searchIndex = useMemo(
-    () => [
-      ...fields.fields.map((f) => ({
-        name: f.name, sub: `${f.country} · ${f.type}`, lngLat: [f.lng, f.lat] as [number, number],
-        dataset: "fields",
-        props: { name: f.name, country: f.country, commodity: f.type, figure: f.figure, operator: "", status: f.status, note: f.note },
-      })),
-      ...sites.sites.map((s) => ({
-        name: s.name, sub: `${s.country} · ${s.commodity}`, lngLat: [s.lng, s.lat] as [number, number],
-        dataset: "sites",
-        props: { name: s.name, country: s.country, commodity: s.commodity, figure: s.figure, operator: s.operator, status: s.status, note: s.note },
-      })),
-    ],
-    []
-  );
+  const [panelOpen, setPanelOpen] = useState(() => window.innerWidth > 760);
+  const [compact, setCompact] = useState(() => window.innerWidth <= 760);
+  const inset = panelOpen && !compact ? PANEL_WIDTH : 0;
+  const searchIndex = useMemo<SearchItem[]>(() => [
+    ...fieldFeatures().map(f => asItem(f, "fields", "oilgas")),
+    ...POINT_LAYERS.filter(g => g !== "oilgas")
+      .flatMap(g => siteFeatures(g).map(f => asItem(f, "sites", g))),
+    ...reservesFeatures().map(f => asItem(f, "reserves", "reserves")),
+    ...pipelineFeatures().map(f => asItem(f, "pipelines", "pipelines")),
+  ], []);
+  const counts: Partial<Record<GroupKey, number>> = {
+    plants: plantIndex.length, goit: routeIndex.length, goget: gemIndex.length,
+    arctic: arcticFeatures().length,
+  };
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (q.length < 2) return [];
-    return [...searchIndex, ...gemIndex]
-      .filter((r) => `${r.name} ${r.sub}`.toLowerCase().includes(q))
-      .slice(0, 7);
-  }, [query, searchIndex, gemIndex]);
+    const matches: SearchItem[] = [];
+    const partial: SearchItem[] = [];
+    for (const source of [searchIndex, gemIndex, routeIndex, plantIndex]) {
+      for (const item of source) {
+        const name = item.name.toLowerCase();
+        if (name.startsWith(q)) matches.push(item);
+        else if (partial.length < 15 && (name.includes(q) || item.sub.toLowerCase().includes(q))) partial.push(item);
+        if (matches.length === 15) return matches;
+      }
+    }
+    return [...matches, ...partial].slice(0, 15);
+  }, [query, searchIndex, gemIndex, routeIndex, plantIndex]);
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
+    const el = containerRef.current;
+    const controller = new AbortController();
+    const initialInset = window.innerWidth > 760 ? PANEL_WIDTH : 0;
     const map = new maplibregl.Map({
       container: containerRef.current,
+      attributionControl: false,
       style: {
         version: 8,
         projection: { type: "globe" },
         glyphs: "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",
         sky: { ...ATMOSPHERE },
         sources: {
-          carto: {
-            type: "raster",
-            tiles: [
-              "https://a.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}@2x.png",
-              "https://b.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}@2x.png",
-              "https://c.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}@2x.png",
-            ],
-            tileSize: 256,
-            attribution:
-              "© <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> contributors © <a href='https://carto.com/attributions'>CARTO</a> · terrain © <a href='https://registry.opendata.aws/terrain-tiles/'>Mapzen/AWS</a> · plants © <a href='https://globalenergymonitor.org/projects/global-integrated-power-tracker/'>GEM GIPT</a>",
-          },
+          // TileJSON supplies current tile URLs and OpenMapTiles / OSM credits.
+          geography: { type: "vector", url: "https://tiles.openfreemap.org/planet" },
           satellite: {
             type: "raster",
             tiles: [SATELLITE_TILE_URL],
@@ -316,20 +335,13 @@ export default function ReserveMap({
             maxzoom: SATELLITE_MAX_ZOOM,
             attribution: SATELLITE_ATTRIBUTION,
           },
-          "carto-labels": {
-            type: "raster",
-            tiles: [
-              "https://a.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}@2x.png",
-              "https://b.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}@2x.png",
-              "https://c.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}@2x.png",
-            ],
-            tileSize: 256,
-          },
           // MapLibre needs an absolute URL for geojson source strings, a
           // bare path throws Invalid URL and aborts the entire style load.
           boundaries: {
             type: "geojson",
             data: `${window.location.origin}/data/boundaries.geojson`,
+            attribution:
+              "boundaries © Natural Earth · terrain © <a href='https://registry.opendata.aws/terrain-tiles/'>Mapzen/AWS</a> · plants © <a href='https://globalenergymonitor.org/projects/global-integrated-power-tracker/'>GEM GIPT</a>",
           },
           dem: {
             type: "raster-dem",
@@ -338,7 +350,7 @@ export default function ReserveMap({
           },
         },
         layers: [
-          { id: "carto", type: "raster", source: "carto" },
+          ...BASEMAP_LAYERS,
           {
             id: "satellite",
             type: "raster",
@@ -363,22 +375,42 @@ export default function ReserveMap({
               "line-width": BOUNDARY_STYLE.width,
             },
           },
-          {
-            id: "carto-labels",
-            type: "raster",
-            source: "carto-labels",
-            paint: { "raster-opacity": 0.88 },
-          },
+          ...PLACE_LAYERS,
         ],
       },
-      center: [-30, 45],
-      zoom: 2.1,
-      minZoom: 1,
+      center: HOME,
+      zoom: globeZoom(el, initialInset),
+      minZoom: 0.55,
       maxZoom: 12,
     });
     mapRef.current = map;
+    map.setPadding({ left: initialInset, right: 0, top: 0, bottom: 0 });
+    map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
+    // The attribution can wrap to several lines and its height changes on drag.
+    const credits = el.querySelector(".maplibregl-ctrl-bottom-right");
+    const creditsObserver = new ResizeObserver(([entry]) => {
+      el.parentElement?.style.setProperty("--credit-height", Math.ceil(entry.contentRect.height) + "px");
+    });
+    if (credits) creditsObserver.observe(credits);
+    const reportView = () => setView({ center: map.getCenter().toArray(), zoom: map.getZoom() });
+    map.on("moveend", reportView);
+    const phone = window.matchMedia("(max-width: 760px)");
+    const resize = () => {
+      setCompact(phone.matches);
+      setPanelOpen(!phone.matches);
+    };
+    phone.addEventListener("change", resize);
     (window as unknown as Record<string, unknown>).__geomMap = map;
+    let satelliteFallback = false;
     map.on("error", (e) => {
+      // Keep imagery visible at street zoom if vector geography is unavailable.
+      if (!satelliteFallback && "sourceId" in e && e.sourceId === "geography" && map.getLayer("satellite")) {
+        satelliteFallback = true;
+        setFallback(true);
+        setSatellite(true);
+        map.setLayoutProperty("satellite", "visibility", "visible");
+        map.setPaintProperty("satellite", "raster-opacity", 1);
+      }
       const w = window as unknown as { __geomMapErrors?: string[] };
       (w.__geomMapErrors ??= []).push(String(e.error?.stack ?? e.error?.message ?? e));
       console.error("[GEOM map]", e.error?.message ?? e);
@@ -386,11 +418,49 @@ export default function ReserveMap({
     map.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: true }), "top-right");
     map.addControl(new maplibregl.GlobeControl(), "top-right");
 
-    // Created before `load` so spotlight/search/focus clicks that land while
-    // tiles are still streaming can already open a popup.
-    const popup = new maplibregl.Popup({ closeButton: false, maxWidth: "300px" });
-    popupRef.current = popup;
-
+    // One hit test means the topmost marker wins over an underlying route.
+    const tip = new maplibregl.Popup({ closeButton: false, closeOnClick: true, offset: 13, className: "atlas-tip" });
+    const interactive = (pt: maplibregl.Point, r = 2) => map.queryRenderedFeatures([
+      [pt.x - r, pt.y - r], [pt.x + r, pt.y + r],
+    ]).find(f =>
+      LAYER_DATASET[f.layer.id.replace(/-dot$/, "")] || /^(gx|pl-\w+)-(pt|cs)$/.test(f.layer.id)
+    );
+    map.on("mousemove", e => {
+      if (map.isMoving() || e.originalEvent.buttons) return;
+      const f = interactive(e.point);
+      map.getCanvas().style.cursor = f ? "pointer" : "";
+      if (!f) { tip.remove(); return; }
+      const p = f.properties;
+      const group = PLANT_GROUPS.find(g => f.layer.id === `pl-${g.id}-cs`);
+      const label = p.point_count
+        ? `${p.point_count.toLocaleString("en-US")} ${group ? group.label.toLowerCase() + " plants" : "extraction assets"} · Zoom in`
+        : [p.name ?? p.n, p.country ?? p.c].filter(Boolean).join(" · ");
+      tip.setLngLat(e.lngLat).setText(label);
+      if (!tip.isOpen()) tip.addTo(map);
+    });
+    const hideTip = () => tip.remove();
+    el.addEventListener("mouseleave", hideTip);
+    map.on("movestart", hideTip);
+    map.on("click", async e => {
+      const f = interactive(e.point) ?? interactive(e.point, 7);
+      if (!f) { setSelected(null); return; }
+      const lngLat = f.geometry.type === "Point" ? f.geometry.coordinates as [number, number] : e.lngLat.toArray();
+      if (f.properties.cluster) {
+        const src = map.getSource(f.source) as maplibregl.GeoJSONSource;
+        const zoom = await src.getClusterExpansionZoom(f.properties.cluster_id);
+        if (!controller.signal.aborted) map.easeTo({ center: lngLat, zoom: Math.max(map.getZoom() + 1, zoom) });
+        return;
+      }
+      const dataset = LAYER_DATASET[f.layer.id.replace(/-dot$/, "")] ?? (f.source === "gx" ? "goget" : "plants");
+      setSelected({ dataset, record: f.properties, lngLat });
+      if (window.innerWidth <= 760) setPanelOpen(false);
+      map.easeTo({ center: lngLat, duration: 500, offset: [0, -Math.min(90, el.clientHeight / 7)] });
+    });
+    const loadFailure = (group: GroupKey, e: unknown) => {
+      if (controller.signal.aborted) return;
+      setFailed(prev => [...prev, group]);
+      console.error("[GEOM map]", group, e);
+    };
     map.on("load", () => {
       registerMapIcons(map);
       map.addSource("arctic-circle", { type: "geojson", data: arcticCircle() });
@@ -450,7 +520,15 @@ export default function ReserveMap({
       for (const id of POINT_LAYERS) {
         map.addSource(id, { type: "geojson", data: fc(sourcesByLayer[id]) });
         map.addLayer({
-          id, type: "symbol", source: id,
+          id: id + "-dot", type: "circle", source: id, maxzoom: 4.5,
+          paint: {
+            "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, 3.2, 4.5, 5],
+            "circle-color": GROUPS[id].color, "circle-stroke-width": 1.4,
+            "circle-stroke-color": "#08121a", "circle-opacity": 0.98,
+          },
+        });
+        map.addLayer({
+          id, type: "symbol", source: id, minzoom: 4.5,
           layout: {
             "icon-image": CURATED_ICON[id] as string,
             "icon-size": ["interpolate", ["linear"], ["zoom"], 1, 0.42, 6, 0.8],
@@ -460,27 +538,14 @@ export default function ReserveMap({
         });
       }
 
-      for (const id of [...POINT_LAYERS, "reserves", "pipelines", "pipelines-idle"]) {
-        map.on("click", id, (e) => {
-          const f = e.features?.[0];
-          if (!f) return;
-          const props = f.properties as Record<string, unknown>;
-          lastFeatureRef.current = {
-            dataset: LAYER_DATASET[id] ?? "sites",
-            record: props,
-            lngLat: [e.lngLat.lng, e.lngLat.lat],
-          };
-          popup.setLngLat(e.lngLat).setHTML(popupHTML(props)).addTo(map);
-        });
-        map.on("mouseenter", id, () => (map.getCanvas().style.cursor = "pointer"));
-        map.on("mouseleave", id, () => (map.getCanvas().style.cursor = ""));
-      }
+      reportView();
+      setReady(true);
 
       // Power plants: lazy-load the signed dataset (same bytes the oracle
       // attests, /data/plants.json is the CDN copy of /api/datasets/plants),
       // split into typed clustered sources so every cluster carries its
       // category icon + color.
-      fetch("/data/plants.json")
+      fetch("/data/plants.json", { signal: controller.signal })
         .then((r) => r.json())
         .then(
           (ds: {
@@ -491,8 +556,7 @@ export default function ReserveMap({
               point(p.lng, p.lat, { n: p.name, c: p.country, f: p.fuel, mw: p.mw })
             )
           );
-          plantsDataRef.current = data;
-          setPlantCount(data.features.length);
+          if (controller.signal.aborted) return;
 
           const byGroup: Record<string, GeoJSON.Feature[]> = {};
           for (const g of PLANT_GROUPS) byGroup[g.id] = [];
@@ -512,31 +576,15 @@ export default function ReserveMap({
               clusterProperties: { mw_sum: ["+", ["coalesce", ["get", "mw"], 0]] },
             });
             map.addLayer({
-              id: `pl-${g.id}-cc`, type: "circle", source: srcId,
-              filter: ["has", "point_count"],
-              paint: {
-                "circle-color": g.color,
-                "circle-opacity": 0.14,
-                "circle-stroke-color": g.color,
-                "circle-stroke-width": 1.3,
-                "circle-stroke-opacity": 0.75,
-                "circle-radius": ["step", ["get", "point_count"], 12, 50, 15, 250, 19, 1000, 24],
-              },
-            }, "oilgas");
-            map.addLayer({
               id: `pl-${g.id}-cs`, type: "symbol", source: srcId,
               filter: ["has", "point_count"],
               layout: {
-                "icon-image": g.icon,
-                "icon-size": ["step", ["get", "point_count"], 0.42, 250, 0.5, 1000, 0.58],
-                "icon-allow-overlap": true,
-                "icon-ignore-placement": true,
+                "icon-image": g.icon + "-cluster",
+                "icon-size": ["step", ["get", "point_count"], 0.63, 100, 0.8, 1000, 0.95],
+                "icon-padding": 2,
                 "text-field": ["get", "point_count_abbreviated"],
                 "text-font": ["Noto Sans Regular"],
-                "text-size": 9,
-                "text-offset": [0, 1.35],
-                "text-allow-overlap": true,
-                "text-optional": true,
+                "text-size": 11,
               },
               paint: {
                 "text-color": "#edf1f3",
@@ -554,38 +602,14 @@ export default function ReserveMap({
               },
             }, "oilgas");
 
-            map.on("click", `pl-${g.id}-pt`, (e) => {
-              const f = e.features?.[0];
-              if (!f) return;
-              const props = f.properties as Record<string, unknown>;
-              lastFeatureRef.current = {
-                dataset: "plants",
-                record: props,
-                lngLat: [e.lngLat.lng, e.lngLat.lat],
-              };
-              popup.setLngLat(e.lngLat).setHTML(plantPopupHTML(props)).addTo(map);
-            });
-            map.on("click", `pl-${g.id}-cc`, async (e) => {
-              const f = e.features?.[0];
-              if (!f) return;
-              const src = map.getSource(srcId) as maplibregl.GeoJSONSource;
-              const zoom = await src.getClusterExpansionZoom(f.properties?.cluster_id as number);
-              map.easeTo({ center: (f.geometry as GeoJSON.Point).coordinates as [number, number], zoom });
-            });
-            for (const id of [`pl-${g.id}-pt`, `pl-${g.id}-cc`]) {
-              map.on("mouseenter", id, () => (map.getCanvas().style.cursor = "pointer"));
-              map.on("mouseleave", id, () => (map.getCanvas().style.cursor = ""));
-            }
           }
+          setPlantIndex(data.features.map(f => asItem(f, "plants", "plants")));
         })
-        .catch((e) => {
-          (window as unknown as Record<string, unknown>).__geomPlantsError = String(e?.stack ?? e);
-          console.error("[GEOM map] plants load failed", e);
-        });
+        .catch(e => loadFailure("plants", e));
 
       // GEM extraction assets (GOGET): lazy-load the signed dataset,
       // clustered like plants, derrick glyph per asset.
-      fetch("/api/datasets/goget")
+      fetch("/data/goget.json", { signal: controller.signal })
         .then((r) => r.json())
         .then(
           (ds: {
@@ -595,7 +619,6 @@ export default function ReserveMap({
             }>;
           }) => {
             const feats: GeoJSON.Feature[] = [];
-            const index: typeof gemIndex = [];
             for (const a of ds.assets) {
               if (a.lat === undefined || a.lng === undefined) continue;
               const props = {
@@ -605,43 +628,24 @@ export default function ReserveMap({
                 note: "Global Energy Monitor GOGET · CC BY 4.0",
               };
               feats.push(point(a.lng, a.lat, props));
-              index.push({
-                name: a.project, sub: `${a.country} · ${a.fuel} ${a.type}`,
-                lngLat: [a.lng, a.lat], dataset: "goget", props,
-              });
+
             }
-            setGemIndex(index);
+            if (controller.signal.aborted) return;
 
             map.addSource("gx", {
               type: "geojson", data: fc(feats),
               cluster: true, clusterMaxZoom: 6, clusterRadius: 42,
             });
             map.addLayer({
-              id: "gx-cc", type: "circle", source: "gx",
-              filter: ["has", "point_count"],
-              paint: {
-                "circle-color": GROUPS.goget.color,
-                "circle-opacity": 0.12,
-                "circle-stroke-color": GROUPS.goget.color,
-                "circle-stroke-width": 1.2,
-                "circle-stroke-opacity": 0.7,
-                "circle-radius": ["step", ["get", "point_count"], 11, 50, 14, 250, 18, 1000, 23],
-              },
-            }, "oilgas");
-            map.addLayer({
               id: "gx-cs", type: "symbol", source: "gx",
               filter: ["has", "point_count"],
               layout: {
-                "icon-image": "i-derrick",
-                "icon-size": ["step", ["get", "point_count"], 0.4, 250, 0.48, 1000, 0.56],
-                "icon-allow-overlap": true,
-                "icon-ignore-placement": true,
+                "icon-image": "i-derrick-cluster",
+                "icon-size": ["step", ["get", "point_count"], 0.63, 100, 0.8, 1000, 0.95],
+                "icon-padding": 2,
                 "text-field": ["get", "point_count_abbreviated"],
                 "text-font": ["Noto Sans Regular"],
-                "text-size": 9,
-                "text-offset": [0, 1.35],
-                "text-allow-overlap": true,
-                "text-optional": true,
+                "text-size": 11,
               },
               paint: {
                 "text-color": "#edf1f3",
@@ -659,34 +663,14 @@ export default function ReserveMap({
               },
             }, "oilgas");
 
-            map.on("click", "gx-pt", (e) => {
-              const f = e.features?.[0];
-              if (!f) return;
-              const props = f.properties as Record<string, unknown>;
-              lastFeatureRef.current = {
-                dataset: "goget", record: props,
-                lngLat: [e.lngLat.lng, e.lngLat.lat],
-              };
-              popup.setLngLat(e.lngLat).setHTML(popupHTML(props)).addTo(map);
-            });
-            map.on("click", "gx-cc", async (e) => {
-              const f = e.features?.[0];
-              if (!f) return;
-              const src = map.getSource("gx") as maplibregl.GeoJSONSource;
-              const zoom = await src.getClusterExpansionZoom(f.properties?.cluster_id as number);
-              map.easeTo({ center: (f.geometry as GeoJSON.Point).coordinates as [number, number], zoom });
-            });
-            for (const id of ["gx-pt", "gx-cc"]) {
-              map.on("mouseenter", id, () => (map.getCanvas().style.cursor = "pointer"));
-              map.on("mouseleave", id, () => (map.getCanvas().style.cursor = ""));
-            }
+            setGemIndex(feats.map(f => asItem(f, "goget", "goget")));
           }
         )
-        .catch((e) => console.error("[GEOM map] goget load failed", e));
+        .catch(e => loadFailure("goget", e));
 
       // GEM routed oil & NGL pipelines (GOIT): surveyed waypoint chains,
       // drawn under the curated trunk lines.
-      fetch("/api/datasets/goit")
+      fetch("/data/goit.json", { signal: controller.signal })
         .then((r) => r.json())
         .then(
           (ds: {
@@ -726,6 +710,7 @@ export default function ReserveMap({
                 },
               });
             }
+            if (controller.signal.aborted) return;
             map.addSource("goit", { type: "geojson", data: fc(feats) });
             map.addLayer({
               id: "goit", type: "line", source: "goit",
@@ -748,67 +733,79 @@ export default function ReserveMap({
                 "line-dasharray": [2, 1.6],
               },
             }, "pipelines");
-            for (const id of ["goit", "goit-idle"]) {
-              map.on("click", id, (e) => {
-                const f = e.features?.[0];
-                if (!f) return;
-                const props = f.properties as Record<string, unknown>;
-                lastFeatureRef.current = {
-                  dataset: "goit", record: props,
-                  lngLat: [e.lngLat.lng, e.lngLat.lat],
-                };
-                popup.setLngLat(e.lngLat).setHTML(popupHTML(props)).addTo(map);
-              });
-              map.on("mouseenter", id, () => (map.getCanvas().style.cursor = "pointer"));
-              map.on("mouseleave", id, () => (map.getCanvas().style.cursor = ""));
-            }
+            setRouteIndex(feats.map(f => asItem(f, "goit", "goit")));
           }
         )
-        .catch((e) => console.error("[GEOM map] goit load failed", e));
+        .catch(e => loadFailure("goit", e));
     });
 
-    // The popup's oracle button is plain DOM inside the map container;
-    // delegate its clicks into a window event the app shell listens for.
-    const container = containerRef.current;
-    const onPopupClick = (ev: MouseEvent) => {
-      if (!(ev.target as HTMLElement).closest(".popup-link")) return;
-      const sel = lastFeatureRef.current;
-      if (!sel) return;
-      popupRef.current?.remove();
-      window.dispatchEvent(new CustomEvent("geom:open-oracle", { detail: sel }));
-    };
-    container.addEventListener("click", onPopupClick);
-
     return () => {
-      container.removeEventListener("click", onPopupClick);
+      controller.abort();
+      creditsObserver.disconnect();
+      phone.removeEventListener("change", resize);
+      el.removeEventListener("mouseleave", hideTip);
+      tip.remove();
       map.remove();
       mapRef.current = null;
     };
   }, []);
 
-  // External focus requests from the app shell (oracle → "show on map").
   useEffect(() => {
-    if (!focusRequest) return;
     const map = mapRef.current;
-    if (!map) return;
-    const apply = () => {
-      map.flyTo({ center: focusRequest.lngLat, zoom: focusRequest.zoom, duration: 1600 });
-      if (focusRequest.props && popupRef.current) {
-        const p = focusRequest.props;
-        const html = "n" in p ? plantPopupHTML(p) : popupHTML(p);
-        popupRef.current.setLngLat(focusRequest.lngLat).setHTML(html).addTo(map);
+    if (!map || !ready) return;
+    syncLayers(map, visible, fuel);
+  }, [ready, visible, fuel, plantIndex, gemIndex, routeIndex]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    map.setLayoutProperty("satellite", "visibility", satellite ? "visible" : "none");
+  }, [ready, satellite]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    map.setPadding({ left: inset });
+    // Keep an untouched globe framed after rotation or panel collapse.
+    const reframe = () => {
+      const el = map.getContainer();
+      if (!el.clientWidth || map.isMoving() || map.getZoom() > 2.6 || map.getPitch()) return;
+      if (map.getCenter().distanceTo(maplibregl.LngLat.convert(HOME)) < 1000) {
+        map.setZoom(globeZoom(el, inset));
       }
     };
-    if (map.loaded()) apply();
-    else map.once("load", apply);
-  }, [focusRequest]);
+    const observer = new ResizeObserver(reframe);
+    observer.observe(map.getContainer());
+    return () => observer.disconnect();
+  }, [inset, ready]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !selected) return;
+    const ring = document.createElement("div");
+    ring.className = "atlas-ring";
+    const marker = new maplibregl.Marker({ element: ring }).setLngLat(selected.lngLat).addTo(map);
+    return () => { marker.remove(); };
+  }, [selected]);
+
+  useEffect(() => {
+    if (!focusRequest || !ready) return;
+    const { lngLat, zoom, props, dataset } = focusRequest;
+    const frame = requestAnimationFrame(() => {
+      mapRef.current?.flyTo({ center: lngLat, zoom, duration: 1300, offset: [0, -85] });
+      if (props && dataset) setSelected({ dataset, record: props, lngLat });
+      if (window.innerWidth <= 760) setPanelOpen(false);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focusRequest, ready]);
 
   const setTerrainEnabled = (on: boolean) => {
     const map = mapRef.current;
     if (!map) return;
-    terrain3dRef.current = on;
+    if (!ready) return;
     setTerrain3d(on);
     if (on) {
+      map.easeTo({ pitch: 45, duration: 600 });
       map.setTerrain({ source: "dem", exaggeration: 1.35 });
       if (!map.getLayer("hillshade")) {
         map.addLayer(
@@ -830,198 +827,135 @@ export default function ReserveMap({
     }
   };
 
-  const syncPlantLayers = (plantsOn: boolean, fuelSel: string) => {
+
+  const fly = (lngLat: [number, number], zoom: number) => {
+    mapRef.current?.flyTo({ center: lngLat, zoom, duration: 1500, offset: [0, -85] });
+  };
+
+  const inspect = (item: SearchItem, zoom = 8) => {
+    setQuery("");
+    setVisible(v => ({ ...v, [item.group]: true }));
+    if (item.group === "plants") setFuel("all");
+    setSelected({ dataset: item.dataset, record: item.record, lngLat: item.lngLat });
+    if (compact) setPanelOpen(false);
+    fly(item.lngLat, zoom);
+  };
+
+  const reset = () => {
     const map = mapRef.current;
     if (!map) return;
-    for (const g of PLANT_GROUPS) {
-      const vis = plantsOn && (fuelSel === "all" || fuelSel === g.id) ? "visible" : "none";
-      for (const id of plantLayerIds(g.id)) {
-        if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", vis);
-      }
-    }
+    setSelected(null);
+    setQuery("");
+    setTerrainEnabled(false);
+    map.setProjection({ type: "globe" });
+    map.flyTo({ center: HOME, zoom: globeZoom(map.getContainer(), inset), pitch: 0, bearing: 0, duration: 1200 });
   };
 
-  const toggle = (key: GroupKey) => {
-    const map = mapRef.current;
-    const next = { ...visible, [key]: !visible[key] };
-    setVisible(next);
-    if (key === "plants") {
-      syncPlantLayers(next.plants, fuel);
-      return;
-    }
-    const vis = next[key] ? "visible" : "none";
-    const ids =
-      key === "pipelines"
-        ? ["pipelines", "pipelines-idle"]
-        : key === "goit"
-          ? ["goit", "goit-idle"]
-          : key === "goget"
-            ? ["gx-cc", "gx-cs", "gx-pt"]
-            : [key];
-    for (const id of ids) {
-      if (map?.getLayer(id)) map.setLayoutProperty(id, "visibility", vis);
-    }
+  const preset = (keys: GroupKey[]) => {
+    setSelected(null);
+    setFuel("all");
+    setVisible(enabledLayers(keys));
   };
-
-  const applyFuel = (id: string) => {
-    setFuel(id);
-    syncPlantLayers(visible.plants, id);
-  };
-
-  const focus = (lngLat: [number, number], zoom: number, props?: Record<string, unknown>, cinematic = false) => {
-    const map = mapRef.current;
-    if (!map) return;
-    if (cinematic && !terrain3dRef.current) setTerrainEnabled(true);
-    map.flyTo({
-      center: lngLat, zoom,
-      pitch: cinematic ? 55 : map.getPitch(),
-      bearing: cinematic ? -12 : map.getBearing(),
-      duration: cinematic ? 2600 : 1600,
-    });
-    if (props && popupRef.current) {
-      popupRef.current.setLngLat(lngLat).setHTML(popupHTML(props)).addTo(map);
-    }
-  };
-
-  const spotlight = (s: (typeof SPOTLIGHT)[number]) => {
-    const hit = searchIndex.find((x) => x.name === s.name);
-    if (hit) {
-      lastFeatureRef.current = { dataset: hit.dataset, record: hit.props, lngLat: hit.lngLat };
-    }
-    focus(s.lngLat, s.zoom, hit?.props, true);
-  };
-
+  const enabled = GROUP_KEYS.filter(k => visible[k]).length;
+  const searching = query.trim().length >= 2;
+  const places = SPOTLIGHT.flatMap(place => {
+    const item = searchIndex.find(x => x.name === place.name);
+    return item ? [{ ...item, zoom: place.zoom }] : [];
+  });
+  const resultRows = searching ? results : places;
   return (
-    <div className="map-shell">
-      <div ref={containerRef} className="map-canvas" style={{ position: "absolute", inset: 0 }} />
-      <div className={`map-panel ${panelOpen ? "" : "closed"}`}>
-        <button
-          className="map-panel-head"
-          onClick={() => setPanelOpen((v) => !v)}
-          aria-expanded={panelOpen}
-          aria-controls="map-panel-body"
-        >
-          <span className="panel-title" style={{ margin: 0 }}>
-            Physical layer
-          </span>
-          <span className="map-panel-sum mono">
-            {Object.values(visible).filter(Boolean).length}/
-            {Object.keys(GROUPS).length}
-          </span>
-          <span className={`ex-chevron ${panelOpen ? "" : "closed"}`} aria-hidden="true">
-            ⌃
-          </span>
+    <div className={`map-shell atlas ${panelOpen ? "atlas-open" : ""}`}
+      onKeyDown={e => {
+        if (e.key !== "Escape") return;
+        if (query) setQuery("");
+        else if (selected) setSelected(null);
+        else setPanelOpen(false);
+      }}>
+      <div ref={containerRef} className="map-canvas" />
+      <aside className="atlas-panel" aria-label="Map controls">
+        <button className="atlas-heading" onClick={() => setPanelOpen(v => !v)} aria-expanded={panelOpen} aria-controls="atlas-panel-body">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+            <path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/>
+          </svg>
+          <span>{panelOpen ? "Resource atlas" : "Layers"}</span>
+          <small>{enabled}/{GROUP_KEYS.length}</small>
+          <svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" fill="none" aria-hidden="true"><path d={panelOpen ? "M2 9l5-5 5 5" : "M2 5l5 5 5-5"}/></svg>
         </button>
-
-        <div className={`map-panel-body ${panelOpen ? "" : "closed"}`} id="map-panel-body">
-          <div>
-        <p className="dimmer mono" style={{ fontSize: 10, margin: "0 0 8px", letterSpacing: "0.06em" }}>
-          {fields.fields.length + sites.sites.length} CURATED
-          {plantCount ? ` + ${plantCount.toLocaleString("en-US")} PLANTS` : " · PLANTS LOADING…"} · DRAG TO SPIN
-        </p>
-
-        <input
-          className="lib-search"
-          style={{ marginBottom: 6 }}
-          placeholder="search fields, mines, plants…"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          aria-label="Search assets"
-        />
-        {results.length > 0 && (
-          <div style={{ marginBottom: 8 }}>
-            {results.map((r) => (
-              <button
-                key={r.name + r.sub}
-                className="spotlight-row"
-                onClick={() => {
-                  setQuery("");
-                  lastFeatureRef.current = { dataset: r.dataset, record: r.props, lngLat: r.lngLat };
-                  focus(r.lngLat, 6.5, r.props);
-                }}
-              >
-                <span>{r.name}</span>
-                <span className="dimmer" style={{ fontSize: 10 }}>{r.sub}</span>
-              </button>
-            ))}
+        {panelOpen && <div id="atlas-panel-body">
+          <div className="atlas-search">
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M13 13l5 5"/></svg>
+            <input ref={searchRef} placeholder="Find an asset or country" aria-label="Search assets"
+              value={query} onChange={e => setQuery(e.target.value)}
+              onKeyDown={e => { if (e.key === "Enter" && results[0]) inspect(results[0]); }}/>
+            {query && <button aria-label="Clear search" onClick={() => { setQuery(""); searchRef.current?.focus(); }}>×</button>}
           </div>
-        )}
-
-        <button
-          className={`layer-toggle ${terrain3d ? "on" : ""}`}
-          onClick={() => setTerrainEnabled(!terrain3d)}
-          aria-pressed={terrain3d}
-        >
-          <span className="layer-dot" style={{ background: terrain3d ? "#6fd4c3" : "#3c4c57" }} />
-          <span style={{ flex: 1 }}>
-            3D terrain
-            <br />
-            <span className="dimmer" style={{ fontSize: 10 }}>
-              {terrain3d ? "on, right-drag to tilt" : "off, flat globe (faster)"}
-            </span>
-          </span>
-        </button>
-
-        {(Object.keys(GROUPS) as GroupKey[]).map((key) => (
-          <div key={key}>
-            <button
-              className={`layer-toggle ${visible[key] ? "on" : ""}`}
-              onClick={() => toggle(key)}
-              aria-pressed={visible[key]}
-            >
-              <span className="layer-dot" style={{ background: GROUPS[key].color, opacity: visible[key] ? 1 : 0.3 }} />
-              <span style={{ flex: 1 }}>
-                {GROUPS[key].label}
-                <br />
-                <span className="dimmer" style={{ fontSize: 10 }}>{GROUPS[key].hint}</span>
-              </span>
-            </button>
-            {key === "plants" && visible.plants && (
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 4, margin: "2px 0 6px 26px" }}>
-                {FUEL_CHIPS.map((c) => (
-                  <button
-                    key={c.id}
-                    className={`dl-chip ${fuel === c.id ? "on" : ""}`}
-                    style={{ fontSize: 10, padding: "2px 8px" }}
-                    onClick={() => applyFuel(c.id)}
-                  >
-                    {c.label}
-                  </button>
-                ))}
+          {!searching && <div className="atlas-tabs">
+            {(["Layers", "Explore"] as const).map(t => <button key={t} aria-pressed={tab === t}
+              onClick={() => setTab(t)}>{t}</button>)}
+          </div>}
+          <div className="atlas-scroll" key={searching ? query : tab}>
+            {searching || tab === "Explore" ? <>
+              <div className="atlas-sub">{searching ? "Search results" : "Featured locations"}</div>
+              {!resultRows.length && <p role="status">No matching assets. Try a country or commodity.</p>}
+              {resultRows.map((item, i) => <button className="atlas-result" key={item.name + i}
+                onClick={() => inspect(item, !searching ? places[i].zoom : 8)}>
+                <i style={{ background: GROUPS[item.group].color }} />
+                <span>{item.name}<small>{item.sub}</small></span><b>↗</b>
+              </button>)}
+            </> : <>
+              <div className="atlas-presets">
+                <button onClick={() => preset(OVERVIEW)}>Overview</button>
+                <button onClick={() => preset(GROUP_KEYS)}>Show all</button>
+                <button onClick={() => preset([])}>Clear</button>
               </div>
-            )}
+              {SECTORS.map(sector => <section key={sector.title}>
+                <div className="atlas-sub">{sector.title}
+                  <button title={"Show only " + sector.title} aria-label={"Show only " + sector.title}
+                    onClick={() => preset(sector.keys)}>Only</button>
+                </div>
+                {sector.keys.map(key => <div key={key}>
+                  <button className="atlas-layer" onClick={() => {
+                    setVisible(prev => ({ ...prev, [key]: !prev[key] }));
+                    setSelected(null);
+                  }} aria-pressed={visible[key]} title={GROUPS[key].hint}>
+                    <i style={{ background: GROUPS[key].color }}/>
+                    <span>{GROUPS[key].label}</span>
+                    <small>{failed.includes(key) ? "Error" : counts[key] === 0 ? "…" : (counts[key] ?? searchIndex.filter(x => x.group === key).length).toLocaleString("en-US")}</small>
+                    <b aria-hidden="true" />
+                  </button>
+                  {key === "plants" && visible.plants && <div className="atlas-fuels">
+                    {FUEL_CHIPS.map(c => <button key={c.id} aria-pressed={fuel === c.id} onClick={() => { setFuel(c.id); setSelected(null); }}>{c.label}</button>)}
+                  </div>}
+                </div>)}
+              </section>)}
+              <details><summary>Legend &amp; sources</summary>
+                <p>Hover for names. Select a marker or route for details. Numbered clusters zoom in.</p>
+                <p>Reserve circles scale with billion barrels. Dashed pipeline segments are non-operating. The dashed polar line marks the Arctic Circle.</p>
+                <p>Curated layers are seed data. Verify before publication. Trunk pipeline routes are schematic.</p>
+                <p>Plants, extraction and routed pipelines © Global Energy Monitor · GIPT, GOGET, GOIT · CC BY 4.0</p>
+              </details>
+            </>}
           </div>
-        ))}
+        </div>}
+      </aside>
 
-        <p className="panel-title" style={{ margin: "14px 0 6px" }}>
-          Spotlight
-        </p>
-        <div className="map-legend" style={{ marginTop: 0 }}>
-          {SPOTLIGHT.map((s) => (
-            <button key={s.name} className="spotlight-row" onClick={() => spotlight(s)}>
-              <span>{s.name}</span>
-              <span className="dimmer" style={{ fontSize: 10 }}>{s.sub}</span>
-            </button>
-          ))}
-        </div>
-
-        <div className="map-legend">
-          <div className="legend-row">
-            <span className="layer-dot" style={{ border: `1.5px dashed ${GROUPS.reserves.color}`, background: "transparent" }} />
-            Arctic Circle · 66°33′N
-          </div>
-          <div className="legend-row dimmer" style={{ marginTop: 4 }}>
-            Click markers, clusters & pipelines for detail
-          </div>
-        </div>
-        <div className="provenance" style={{ marginTop: 14 }}>
-          Curated layers: seed data, verify before publication · Power plants ©
-          GEM Global Integrated Power Tracker (CC BY 4.0) · Extraction assets &
-          routed pipelines © Global Energy Monitor (CC BY 4.0) · Trunk pipeline
-          routes schematic
-        </div>
-          </div>
-        </div>
+      <div className="atlas-tools" aria-label="Map appearance">
+        <button disabled={!ready || fallback} aria-pressed={satellite} onClick={() => setSatellite(true)}>Satellite</button>
+        <button disabled={!ready || fallback} aria-pressed={!satellite} onClick={() => setSatellite(false)}>Dark</button>
+        <button disabled={!ready} aria-pressed={terrain3d} title="Toggle 3D terrain" aria-label="3D terrain"
+          onClick={() => setTerrainEnabled(!terrain3d)}>
+          <svg width="17" height="16" viewBox="0 0 20 16" stroke="currentColor" fill="none" strokeWidth="1.4" aria-hidden="true"><path d="M1 14L8 2l4 7 3-4 4 9H1z"/></svg>3D
+        </button>
+      </div>
+      <button className="atlas-reset" onClick={reset} disabled={!ready} title="Reset globe view" aria-label="Reset globe view">
+        <svg width="18" height="18" viewBox="0 0 20 20" stroke="currentColor" fill="none" strokeWidth="1.5" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M10 0v6m0 8v6M0 10h6m8 0h6"/></svg>
+      </button>
+      <div className="atlas-stage">
+        {selected ? <AssetCard selection={selected} close={() => setSelected(null)}
+          locate={() => fly(selected.lngLat, Math.min(12, Math.max(7, view.zoom + 1)))}/> :
+          <div className="atlas-position">
+            {fallback ? "Satellite fallback" : !ready ? "Loading map…" : <>{coords(view.center)} <span>Z {view.zoom.toFixed(1)}</span></>}
+          </div>}
       </div>
     </div>
   );
