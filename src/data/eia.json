@@ -8,7 +8,7 @@
       "U.S. EIA Weekly Petroleum Status Report (api.eia.gov v2)"
     ],
     "cadence": "weekly (WPSR release, Wednesdays ~10:30 ET)",
-    "version": "2026-12-04"
+    "version": "2026-12-11"
   },
   "series": [
     {
@@ -17,14 +17,10 @@
       "label": "Crude oil stocks, commercial (excl. SPR)",
       "unit": "thousand barrels",
       "latest": {
-        "period": "2026-12-04",
-        "value": 424555
+        "period": "2026-12-11",
+        "value": 422481
       },
       "points": [
-        {
-          "period": "2024-12-13",
-          "value": 421016
-        },
         {
           "period": "2024-12-20",
           "value": 416779
@@ -436,6 +432,10 @@
         {
           "period": "2026-12-04",
           "value": 424555
+        },
+        {
+          "period": "2026-12-11",
+          "value": 422481
         }
       ]
     },
@@ -445,14 +445,10 @@
       "label": "Crude oil stocks, Strategic Petroleum Reserve",
       "unit": "thousand barrels",
       "latest": {
-        "period": "2026-12-04",
-        "value": 267072
+        "period": "2026-12-11",
+        "value": 263108
       },
       "points": [
-        {
-          "period": "2024-12-13",
-          "value": 393050
-        },
         {
           "period": "2024-12-20",
           "value": 393310
@@ -864,6 +860,10 @@
         {
           "period": "2026-12-04",
           "value": 267072
+        },
+        {
+          "period": "2026-12-11",
+          "value": 263108
         }
       ]
     },
@@ -873,14 +873,10 @@
       "label": "U.S. field production of crude oil",
       "unit": "thousand barrels/day",
       "latest": {
-        "period": "2026-12-04",
-        "value": 14215
+        "period": "2026-12-11",
+        "value": 14202
       },
       "points": [
-        {
-          "period": "2024-12-13",
-          "value": 13604
-        },
         {
           "period": "2024-12-20",
           "value": 13585
@@ -1292,6 +1288,10 @@
         {
           "period": "2026-12-04",
           "value": 14215
+        },
+        {
+          "period": "2026-12-11",
+          "value": 14202
         }
       ]
     },
@@ -1301,14 +1301,10 @@
       "label": "Refiner net input of crude oil",
       "unit": "thousand barrels/day",
       "latest": {
-        "period": "2026-12-04",
-        "value": 17442
+        "period": "2026-12-11",
+        "value": 17170
       },
       "points": [
-        {
-          "period": "2024-12-13",
-          "value": 16611
-        },
         {
           "period": "2024-12-20",
           "value": 16816
@@ -1720,6 +1716,10 @@
         {
           "period": "2026-12-04",
           "value": 17442
+        },
+        {
+          "period": "2026-12-11",
+          "value": 17170
         }
       ]
     },
@@ -1729,14 +1729,10 @@
       "label": "Refinery percent utilization",
       "unit": "percent",
       "latest": {
-        "period": "2026-12-04",
-        "value": 97.7
+        "period": "2026-12-11",
+        "value": 96.9
       },
       "points": [
-        {
-          "period": "2024-12-13",
-          "value": 91.8
-        },
         {
           "period": "2024-12-20",
           "value": 92.5
@@ -2148,6 +2144,10 @@
         {
           "period": "2026-12-04",
           "value": 97.7
+        },
+        {
+          "period": "2026-12-11",
+          "value": 96.9
         }
       ]
     },
@@ -2157,14 +2157,10 @@
       "label": "U.S. imports of crude oil",
       "unit": "thousand barrels/day",
       "latest": {
-        "period": "2026-12-04",
-        "value": 6444
+        "period": "2026-12-11",
+        "value": 5500
       },
       "points": [
-        {
-          "period": "2024-12-13",
-          "value": 6649
-        },
         {
           "period": "2024-12-20",
           "value": 6471
@@ -2576,6 +2572,10 @@
         {
           "period": "2026-12-04",
           "value": 6444
+        },
+        {
+          "period": "2026-12-11",
+          "value": 5500
         }
       ]
     },
@@ -2585,14 +2585,10 @@
       "label": "Total motor gasoline stocks",
       "unit": "thousand barrels",
       "latest": {
-        "period": "2026-12-04",
-        "value": 223235
+        "period": "2026-12-11",
+        "value": 226344
       },
       "points": [
-        {
-          "period": "2024-12-13",
-          "value": 222037
-        },
         {
           "period": "2024-12-20",
           "value": 223667
@@ -3004,6 +3000,10 @@
         {
           "period": "2026-12-04",
           "value": 223235
+        },
+        {
+          "period": "2026-12-11",
+          "value": 226344
         }
       ]
     },
@@ -3013,14 +3013,10 @@
       "label": "Distillate fuel oil stocks",
       "unit": "thousand barrels",
       "latest": {
-        "period": "2026-12-04",
-        "value": 112703
+        "period": "2026-12-11",
+        "value": 113340
       },
       "points": [
-        {
-          "period": "2024-12-13",
-          "value": 118155
-        },
         {
           "period": "2024-12-20",
           "value": 116461
@@ -3432,6 +3428,10 @@
         {
           "period": "2026-12-04",
           "value": 112703
+        },
+        {
+          "period": "2026-12-11",
+          "value": 113340
         }
       ]
     }

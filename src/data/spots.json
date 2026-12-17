@@ -17,30 +17,10 @@
       "label": "WTI crude oil spot, Cushing OK",
       "unit": "USD/bbl",
       "latest": {
-        "period": "2026-12-08",
-        "value": 84.21
+        "period": "2026-12-15",
+        "value": 77.73
       },
       "points": [
-        {
-          "period": "2024-12-04",
-          "value": 68.81
-        },
-        {
-          "period": "2024-12-05",
-          "value": 68.58
-        },
-        {
-          "period": "2024-12-06",
-          "value": 68.58
-        },
-        {
-          "period": "2024-12-09",
-          "value": 68.65
-        },
-        {
-          "period": "2024-12-10",
-          "value": 68.85
-        },
         {
           "period": "2024-12-11",
           "value": 70.57
@@ -2036,6 +2016,26 @@
         {
           "period": "2026-12-08",
           "value": 84.21
+        },
+        {
+          "period": "2026-12-09",
+          "value": 83.93
+        },
+        {
+          "period": "2026-12-10",
+          "value": 83.75
+        },
+        {
+          "period": "2026-12-11",
+          "value": 79
+        },
+        {
+          "period": "2026-12-14",
+          "value": 79.19
+        },
+        {
+          "period": "2026-12-15",
+          "value": 77.73
         }
       ]
     },
@@ -4073,30 +4073,10 @@
       "label": "Conventional gasoline spot, New York Harbor",
       "unit": "USD/gal",
       "latest": {
-        "period": "2026-12-08",
-        "value": 2.289
+        "period": "2026-12-15",
+        "value": 2.12
       },
       "points": [
-        {
-          "period": "2024-12-02",
-          "value": 2.068
-        },
-        {
-          "period": "2024-12-03",
-          "value": 2.111
-        },
-        {
-          "period": "2024-12-04",
-          "value": 2.08
-        },
-        {
-          "period": "2024-12-05",
-          "value": 2.079
-        },
-        {
-          "period": "2024-12-06",
-          "value": 1.988
-        },
         {
           "period": "2024-12-09",
           "value": 2.03
@@ -6092,6 +6072,26 @@
         {
           "period": "2026-12-08",
           "value": 2.289
+        },
+        {
+          "period": "2026-12-09",
+          "value": 2.29
+        },
+        {
+          "period": "2026-12-10",
+          "value": 2.269
+        },
+        {
+          "period": "2026-12-11",
+          "value": 2.145
+        },
+        {
+          "period": "2026-12-14",
+          "value": 2.145
+        },
+        {
+          "period": "2026-12-15",
+          "value": 2.12
         }
       ]
     },
@@ -6101,30 +6101,10 @@
       "label": "Ultra-low-sulphur diesel spot, New York Harbor",
       "unit": "USD/gal",
       "latest": {
-        "period": "2026-12-08",
-        "value": 3.407
+        "period": "2026-12-15",
+        "value": 3.163
       },
       "points": [
-        {
-          "period": "2024-12-02",
-          "value": 2.151
-        },
-        {
-          "period": "2024-12-03",
-          "value": 2.184
-        },
-        {
-          "period": "2024-12-04",
-          "value": 2.154
-        },
-        {
-          "period": "2024-12-05",
-          "value": 2.143
-        },
-        {
-          "period": "2024-12-06",
-          "value": 2.109
-        },
         {
           "period": "2024-12-09",
           "value": 2.16
@@ -8120,6 +8100,26 @@
         {
           "period": "2026-12-08",
           "value": 3.407
+        },
+        {
+          "period": "2026-12-09",
+          "value": 3.408
+        },
+        {
+          "period": "2026-12-10",
+          "value": 3.356
+        },
+        {
+          "period": "2026-12-11",
+          "value": 3.228
+        },
+        {
+          "period": "2026-12-14",
+          "value": 3.187
+        },
+        {
+          "period": "2026-12-15",
+          "value": 3.163
         }
       ]
     },
@@ -10157,30 +10157,10 @@
       "label": "3-2-1 crack spread, spot basis (2×gasoline + 1×diesel − 3×WTI, per barrel)",
       "unit": "USD/bbl",
       "latest": {
-        "period": "2026-12-08",
-        "value": 27.58
+        "period": "2026-12-15",
+        "value": 25.91
       },
       "points": [
-        {
-          "period": "2024-12-04",
-          "value": 19.59
-        },
-        {
-          "period": "2024-12-05",
-          "value": 19.63
-        },
-        {
-          "period": "2024-12-06",
-          "value": 16.61
-        },
-        {
-          "period": "2024-12-09",
-          "value": 18.43
-        },
-        {
-          "period": "2024-12-10",
-          "value": 18.05
-        },
         {
           "period": "2024-12-11",
           "value": 18.04
@@ -12168,6 +12148,26 @@
         {
           "period": "2026-12-08",
           "value": 27.58
+        },
+        {
+          "period": "2026-12-09",
+          "value": 27.9
+        },
+        {
+          "period": "2026-12-10",
+          "value": 26.77
+        },
+        {
+          "period": "2026-12-11",
+          "value": 26.25
+        },
+        {
+          "period": "2026-12-14",
+          "value": 25.49
+        },
+        {
+          "period": "2026-12-15",
+          "value": 25.91
         }
       ]
     }
